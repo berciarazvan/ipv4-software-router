@@ -1,0 +1,74 @@
+Structura proiectului explicată pe înțelesul tuturor
+ main.c – Punctul de pornire al programului
+Aici se inițializează toate componentele routerului:
+
+Citirea rtable.txt
+Fișierul conține tabela de rutare, adică un set de reguli care spun:
+"Dacă pachetul are o anumită destinație IP, trimite-l prin interfața X către next hop-ul Y".
+
+Sortarea/organizarea rutei
+Pentru performanță, tabela e introdusă într-o structură numită trie binar (un arbore unde fiecare bit al adresei IP decide o ramură stânga/dreapta).
+
+Bucle pe interfețe
+Programul intră într-un while(1) infinit unde ascultă toate interfețele de rețea. Când vine un pachet, îl pasează la handle_packet ca să fie procesat în detaliu.
+
+handle_packet.c – Locul unde routerul decide ce face cu fiecare pachet
+Aici e „mintea” routerului. Fiecare pachet e analizat și routerul decide:
+
+ Dacă este un pachet ARP:
+Dacă e un ARP request și routerul e destinatarul cererii (adică IP-ul cerut e al uneia dintre interfețele noastre), trimitem ARP reply.
+
+Dacă e un ARP reply, actualizăm tabela ARP cu adresa MAC primită și eliberăm toate pachetele blocate în coadă, care așteptau acel MAC.
+
+Dacă este un pachet IPv4:
+Verificăm dacă pachetul e valid: checksum corect, lungimea corectă, etc.
+
+Verificăm dacă IP-ul destinație e al nostru:
+
+Dacă da și e un ICMP Echo Request (adică un ping), trimitem ICMP Echo Reply.
+
+Dacă nu e un Echo Request, îl ignorăm (nu suntem destinația).
+
+Dacă nu e pentru noi:
+
+Scădem TTL-ul (pentru a preveni buclele).
+
+Dacă TTL ajunge la 0, trimitem ICMP de tip Time Exceeded către sursă.
+
+Verificăm în trie dacă există rută spre destinația IP:
+
+Dacă nu există, trimitem ICMP Destination Unreachable.
+
+Dacă există, dar nu avem adresa MAC pentru next hop, trimitem ARP request și punem pachetul într-o coadă de așteptare.
+
+Dacă avem adresa MAC, modificăm headerul Ethernet și trimitem pachetul mai departe.
+
+trie.c – Căutarea rapidă a rutei potrivite
+Când routerul trebuie să decidă unde să trimită un pachet, trebuie să găsească ruta cu cel mai lung prefix care se potrivește cu IP-ul destinației. Trie-ul binar ne permite să facem această căutare mult mai eficient decât parcurgând linie cu linie tabela.
+
+Funcționează astfel:
+
+Fiecare bit din IP-ul destinație ne spune dacă mergem în stânga (0) sau dreapta (1) în arbore.
+
+La fiecare nod putem avea o rută parțială (un match).
+
+La final luăm ruta cu cel mai lung prefix potrivit.
+
+arp.c – Gestionarea adreselor MAC
+Adresele IP trebuie traduse în adrese MAC pentru ca pachetele să poată fi trimise fizic în rețea. Asta se face prin protocolul ARP.
+
+Ținem o tabelă ARP unde mapăm IP-uri la MAC-uri.
+
+Dacă primim un ARP reply, completăm tabela și deblocăm pachetele.
+
+Dacă nu știm MAC-ul unui next hop, trimitem un ARP request și punem pachetul în coadă.
+
+ icmp.c – Trimiterea de mesaje de control
+ICMP este folosit ca routerul să poată spune "ceva nu merge". Câteva exemple:
+
+Time Exceeded – TTL a ajuns la 0.
+
+Destination Unreachable – Nu există rută către destinație.
+
+Echo Reply – Răspuns la un ping.
+

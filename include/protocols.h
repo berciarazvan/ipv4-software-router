@@ -56,3 +56,10 @@ struct icmp_hdr
     } frag_t;                        /* Nu este relevant pentru tema */
   } un_t;
 };
+struct packet_info {
+  uint8_t *packet;   
+  size_t len;         
+  uint32_t ip_dest;   
+  size_t interface;   
+  struct packet_info *next; 
+};
